@@ -1,3 +1,5 @@
+import { applyPalette } from './palette.js';
+
 let currentTab = 'stat';
 let savedTab = currentTab;
 let tabRequest = 0;
@@ -200,8 +202,8 @@ function setProfile(chosenName) {
             lightValue = currentProfile.light;
             birthday = new Date(currentProfile.birthday);
             updateLevelUI();
-            initializeColorSliders(!(currentTab === 'settings'));
-            initializeColorSliders(true);
+            applyPalette(hueValue, satValue, lightValue);
+            if (currentTab === 'settings') initializeColorSliders();
               import('./itemLists.js')
                 .then(module => module.fetchProfileData('Local', data))
                 .then(resolve, resolve);
@@ -233,8 +235,8 @@ function setProfile(chosenName) {
           lightValue = currentProfile.light;
           birthday = new Date(currentProfile.birthday);
           updateLevelUI();
-          initializeColorSliders(!(currentTab === 'settings'));
-          initializeColorSliders(true);
+          applyPalette(hueValue, satValue, lightValue);
+          if (currentTab === 'settings') initializeColorSliders();
           import('./itemLists.js')
             .then(module => module.fetchProfileData(chosenName))
             .then(resolve, resolve);
@@ -462,11 +464,7 @@ function updateDateAndTimeContinuously() {
   clockTimer ??= setInterval(update, 60000);
 }
 
-function initializeColorSliders(force) {
-  if (force) {
-    updateColor();
-    return;
-  }
+function initializeColorSliders() {
   const hueSlider = document.getElementById('hue-slider');
   const satSlider = document.getElementById('sat-slider');
   const lightSlider = document.getElementById('light-slider');
@@ -484,151 +482,20 @@ function initializeColorSliders(force) {
   if (lightDisplay) lightDisplay.textContent = lightValue;
 
   function updateColor() {
-    if (!force) {
-      if (hueSlider) hueValue = parseInt(hueSlider.value, 10) || 0;
-      if (satSlider) satValue = parseInt(satSlider.value, 10) || 0;
-      if (lightSlider) lightValue = parseInt(lightSlider.value, 10) || 0;
+    if (hueSlider) hueValue = Number(hueSlider.value);
+    if (satSlider) satValue = Number(satSlider.value);
+    if (lightSlider) lightValue = Number(lightSlider.value);
 
-      if (hueDisplay) hueDisplay.textContent = hueValue;
-      if (satDisplay) satDisplay.textContent = satValue;
-      if (lightDisplay) lightDisplay.textContent = lightValue;
-    }
+    if (hueDisplay) hueDisplay.textContent = hueValue;
+    if (satDisplay) satDisplay.textContent = satValue;
+    if (lightDisplay) lightDisplay.textContent = lightValue;
 
-    const normalizeAngle = a => ((a % 360) + 360) % 360;
-
-    document.documentElement.style.setProperty('--hue', `${normalizeAngle(hueValue - 140)}deg`);
-    document.documentElement.style.setProperty('--sat', `${satValue}%`);
-    document.documentElement.style.setProperty('--brightness', `${lightValue * 2}%`);
-    
-    let invHueCorrection = 40;
-    if (hueValue >= 65 && hueValue <= 110) {
-      if (hueValue < 80) {
-      const t = (hueValue - 70) / 10;
-      invHueCorrection = Math.round(45 + t * (55 - 45));
-      } else if (hueValue <= 100) {
-      invHueCorrection = 55;
-      } else {
-      const t = (hueValue - 100) / 10;
-      invHueCorrection = Math.round(55 + t * (40 - 55));
-      }
-    }
-
-    let vbSatStopper = 1.0;
-    let apparelSatStopper = 1.0;
-    let perkSatStopper = 1.0;
-    let imgSatStopper = 1.0;
-
-    let imgBrightnessVar = lightValue;
-    let perkBrightnessVar = lightValue / 1.2;
-    let mapBrightnessVar = lightValue * 2;
-
-    if (mapBrightnessVar > 100) mapBrightnessVar = 100;
-
-    if (lightValue >= 70) {
-      perkSatStopper = Math.max(0, 1.0 - Math.min(1, (lightValue - 70) / 30));
-      vbSatStopper = Math.max(0, 1.0 - Math.min(1, (lightValue - 70) / 30));
-      apparelSatStopper = Math.max(0, 1.0 - Math.min(1, (lightValue - 70) / 30));
-    }
-    if (lightValue >= 60) {
-      imgSatStopper = Math.max(0, 1.0 - Math.min(1, (lightValue - 60) / 40));
-    }
-    let effectMultiplier = 1.0;
-    if (lightValue >= 70) {
-      effectMultiplier = Math.max(0, 1.0 - Math.min(1, (lightValue - 70) / 30));
-      if (satValue < 10) {
-        effectMultiplier = effectMultiplier * satValue / 10;
-      }
-    }
-
-    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-    const hueDistance = (h, center) => {
-      const d = Math.abs(h - center);
-      return Math.min(d, 360 - d);
-    };
-
-    let huePenalty = 0;
-    if (hueValue <= 40 || hueValue >= 320) {
-      const dist = (hueValue >= 320) ? hueDistance(hueValue, 360) : hueDistance(hueValue, 0);
-      const t = clamp(1 - (dist / 40), 0, 1);
-      huePenalty = 0.18 + t * 0.22;
-    } else if (hueValue >= 180 && hueValue < 300) {
-      const dist = hueDistance(hueValue, 240);
-      const t = clamp(1 - (dist / 60), 0, 1);
-      huePenalty = 0.08 + t * 0.18;
-    }
-    
-    let vbSatCorrection = 1.0;
-    let apparelSatCorrection = 1.0;
-    let perkSatCorrection = 1.0;
-    let imgSatCorrection = 1.0;
-
-    if (huePenalty > 0) {
-    huePenalty = huePenalty * effectMultiplier;
-      const rootStyle = getComputedStyle(document.documentElement);
-      const cssSatBoostVb = parseFloat(rootStyle.getPropertyValue('--satBoost-vb')) || 1.0;
-      const cssSatBoostApparel = parseFloat(rootStyle.getPropertyValue('--satBoost-apparel')) || 1.0;
-      const cssSatBoostPerk = parseFloat(rootStyle.getPropertyValue('--satBoost-perk')) || 1.0;
-      const cssSatBoostImg = parseFloat(rootStyle.getPropertyValue('--satBoost-img')) || 1.0;
-
-      let zoneMultiplier = 1.0;
-      let zone = 'none';
-      if (hueValue <= 40 || hueValue >= 320) { zone = 'red'; zoneMultiplier = 0.7; }
-      else if (hueValue >= 180 && hueValue < 300) { zone = 'purple'; zoneMultiplier = 1.2; }
-
-      const baseBoostFactor = 1 + huePenalty * zoneMultiplier;
-
-      const finalBoostVb = Math.min(zone === 'purple' ? 3.0 : 2.2, Math.max(0.2, cssSatBoostVb * baseBoostFactor));
-      const finalBoostApparel = Math.min(zone === 'purple' ? 2.8 : 2.0, Math.max(0.2, cssSatBoostApparel * baseBoostFactor));
-      const finalBoostPerk = Math.min(zone === 'purple' ? 2.5 : 2.0, Math.max(0.2, cssSatBoostPerk * baseBoostFactor));
-      const finalBoostImg = Math.min(zone === 'purple' ? 3.5 : 2.5, Math.max(0.2, cssSatBoostImg * baseBoostFactor));
-
-      vbSatCorrection = Math.min(4.0, Math.max(0.2, perkSatCorrection * finalBoostVb));
-      apparelSatCorrection = Math.min(3.0, Math.max(0.2, perkSatCorrection * finalBoostApparel));
-      perkSatCorrection = Math.min(3.0, Math.max(0.2, perkSatCorrection * finalBoostPerk));
-      imgSatCorrection = Math.min(4.0, Math.max(0.2, imgSatCorrection * finalBoostImg));
-
-      perkBrightnessVar = Math.max(4, Math.round(perkBrightnessVar * (1 - huePenalty)));
-      imgBrightnessVar = Math.max(6, Math.round(imgBrightnessVar * (1 - huePenalty * 0.6)));
-    }
-
-    const apparelBrightnessVar = Math.max(5, Math.round((lightValue * 1.7) * (1 - huePenalty * 0.6)));
-    const vbBrightnessVar = Math.max(6, Math.round((lightValue * 2) * (1 - huePenalty * 0.6)));
-
-    document.documentElement.style.setProperty('--biHue', `${normalizeAngle(hueValue - 45)}deg`);
-    document.documentElement.style.setProperty('--perkHue', `${normalizeAngle(hueValue - 45)}deg`);
-    document.documentElement.style.setProperty('--invHue', `${normalizeAngle(hueValue - invHueCorrection)}deg`);
-    document.documentElement.style.setProperty('--realHue', `${normalizeAngle(hueValue)}deg`);
-
-    document.documentElement.style.setProperty('--imgSat', `${(satValue * 8) * imgSatCorrection * imgSatStopper}%`);
-    document.documentElement.style.setProperty('--perkSat', `${(satValue * 5) * perkSatCorrection * perkSatStopper}%`);
-    document.documentElement.style.setProperty('--vbSat', `${(satValue) * vbSatCorrection * vbSatStopper}%`);
-    document.documentElement.style.setProperty('--apparelSat', `${(satValue * 1.2) * apparelSatCorrection * apparelSatStopper}%`);
-    document.documentElement.style.setProperty('--mapSat', `${(satValue) * imgSatCorrection * imgSatStopper}%`);
-
-    document.documentElement.style.setProperty('--imgBrightness', `${imgBrightnessVar}%`);
-    document.documentElement.style.setProperty('--perkBrightness', `${perkBrightnessVar}%`);
-    document.documentElement.style.setProperty('--apparelBrightness', `${apparelBrightnessVar}%`);
-    document.documentElement.style.setProperty('--vbBrightness', `${vbBrightnessVar}%`);
-    document.documentElement.style.setProperty('--mapBrightness', `${mapBrightnessVar}%`);
-    
-    const newLight = `hsl(${hueValue}, ${satValue}%, ${lightValue}%)`;
-    const newMedLight = `hsla(${hueValue}, ${satValue}%, ${lightValue}%, 0.3)`;
-    const newMed = `hsla(${hueValue}, ${satValue}%, ${lightValue}%, 0.2)`;
-    const newMedDark = `hsla(${hueValue}, ${satValue}%, ${lightValue}%, 0.1)`;
-    const newDark = `hsla(${hueValue}, ${satValue}%, ${lightValue}%, 0.02)`;
-    const newDarkText = `hsla(${hueValue}, ${satValue * imgSatStopper}%, 2%)`;
-
-    document.documentElement.style.setProperty('--light', newLight);
-    document.documentElement.style.setProperty('--mediumLight', newMedLight);
-    document.documentElement.style.setProperty('--medium', newMed);
-    document.documentElement.style.setProperty('--mediumDark', newMedDark);
-    document.documentElement.style.setProperty('--dark', newDark);
-    document.documentElement.style.setProperty('--darkText', newDarkText);
+    applyPalette(hueValue, satValue, lightValue);
   }
 
-  if (hueSlider) hueSlider.addEventListener('input', updateColor);
-  if (satSlider) satSlider.addEventListener('input', updateColor);
-  if (lightSlider) lightSlider.addEventListener('input', updateColor);
+  if (hueSlider) hueSlider.oninput = updateColor;
+  if (satSlider) satSlider.oninput = updateColor;
+  if (lightSlider) lightSlider.oninput = updateColor;
 
   const profileButtonsContainer = document.getElementById('profile-buttons');
   if (profileButtonsContainer) {

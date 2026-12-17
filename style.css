@@ -296,8 +296,8 @@ body {
   border-bottom: none;
 }
 
-#vault-boy {
-  filter: saturate(var(--vbSat)) hue-rotate(var(--hue)) brightness(var(--vbBrightness));
+.palette-filters {
+  position: absolute;
 }
 .black-icon {
   color: var(--light);
@@ -754,18 +754,16 @@ td.status-overview-separator {
   max-height: 200px;
 }
 
-#attr-img {
-  filter: saturate(var(--vbSat)) hue-rotate(var(--hue)) brightness(var(--vbBrightness));
+#attr-img, #vault-boy, #limbHealth .status-vault-boy {
+  filter: url(#palette-drawing);
 }
 
 #inv-img {
-  filter: contrast(1.1) brightness(1.02) grayscale(0.75)
-          sepia(1) saturate(var(--imgSat)) hue-rotate(var(--invHue)) brightness(var(--imgBrightness));
+  filter: url(#palette-inventory);
 }
 
 #perk-img {
-  filter: contrast(1) brightness(var(--perkBrightness)) grayscale(1)
-          sepia(1) saturate(var(--perkSat)) hue-rotate(var(--perkHue));
+  filter: url(#palette-perk);
 }
 
 #perk-rank {
@@ -795,7 +793,7 @@ td.status-overview-separator {
 }
 
 .map-image {
-  filter: invert(var(--invertMap)) sepia(1) contrast(4) saturate(var(--mapSat)) brightness(var(--mapBrightness)) hue-rotate(var(--biHue));
+  filter: invert(var(--invertMap)) url(#palette-map);
   zoom: 1.5;
 }
 
@@ -862,7 +860,6 @@ td.status-overview-separator {
   width: 125px;
   height: 232.5px;
   margin: auto;
-  filter: saturate(var(--vbSat)) hue-rotate(var(--hue)) brightness(var(--vbBrightness));
   pointer-events: none;
   z-index: 0;
 }
@@ -927,7 +924,7 @@ body > #innerBody .status-vault-boy {
   position: relative;
   height: 200px;
   text-align: center;
-  filter: saturate(var(--apparelSat)) hue-rotate(var(--hue)) brightness(var(--apparelBrightness));
+  filter: url(#palette-apparel);
 }
 .apparel-image-container > img {
   position: absolute;
