@@ -13,7 +13,7 @@ GPIO.setup(dt, GPIO.IN, pull_up_down=GPIO.PUD_DOWN)
 
 # Create a virtual keyboard with specific capabilities
 capabilities = {
-    e.EV_KEY: [e.KEY_A, e.KEY_D]
+    e.EV_KEY: [e.KEY_E, e.KEY_Q]
 }
 ui = UInput(capabilities, name='virtual_encoder')
 
@@ -38,6 +38,8 @@ try:
                 ui.write(e.EV_KEY, e.KEY_Q, 0)  # Release Q key
                 ui.syn()
             time.sleep(0.01)
+        else:
+            time.sleep(0.001)
         clkLastState = clkState
 except KeyboardInterrupt:
     GPIO.cleanup()

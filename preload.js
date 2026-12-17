@@ -9,4 +9,5 @@ contextBridge.exposeInMainWorld('electron', {
   getLocalProfilePath: () => path.join(os.homedir(), 'pipBoy', 'local.json'),
   readFile: (filePath) => ipcRenderer.invoke('read-file', filePath),
   getPlatform: () => process.platform,
+  signalInterfaceReady: () => ipcRenderer.send('interface-ready'),
 });

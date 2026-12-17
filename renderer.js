@@ -1,5 +1,9 @@
 let currentTab = 'stat';
 let savedTab = currentTab;
+let tabRequest = 0;
+let subMenuRequest = 0;
+let clockTimer;
+const pages = new Map();
 let subMenuskeyDownListener;
 let itemListskeyDownListener;
 let settingsKeyListener;
@@ -99,9 +103,7 @@ export function setItemListsKeyDownListener(newListener) {
   document.addEventListener('keydown', itemListskeyDownListener);
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-  try { injectIconSprite(); } catch(e) { /* ignore if injection fails */ }
-
+document.addEventListener('DOMContentLoaded', async () => {
   try {
     const platform = (window.electron && window.electron.getPlatform && window.electron.getPlatform()) || navigator.platform || '';
     // On Windows we want 'unset' (for dev), on other platforms use 'none' for production (e.g., RPi)
@@ -118,16 +120,24 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
   
-  import('./itemLists.js')
-    .then(module => module.fetchItemsData())
-    .then(() => setProfile("Local"))
-    .then(() => {
-      setActiveTab(currentTab);
-      if (currentTab === "stat") {
-        updateLevelUI();
-      }
-    })
-    .catch(error => console.error('Error loading items data or setting profile:', error));
+  try {
+    const vaultBoy = new Image();
+    vaultBoy.src = 'images/vaultBoy.gif';
+    await Promise.all([
+      injectIconSprite(),
+      import('./itemLists.js').then(module => module.fetchItemsData()).then(() => setProfile('Local')),
+      document.fonts.load('17px Roboto'),
+      document.fonts.load('700 17px Roboto'),
+      vaultBoy.decode().catch(() => {}),
+    ]);
+    await setActiveTab(currentTab, false);
+    await document.querySelector('#interface .status-vault-boy')?.decode().catch(() => {});
+  } catch (error) {
+    console.error('Error loading the Pip-Boy interface:', error);
+  }
+  document.documentElement.classList.remove('initializing');
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  window.electron.signalInterfaceReady();
   
   getSongs().then(() => playMusic());
 
@@ -180,7 +190,8 @@ function setProfile(chosenName) {
         .then(data => {
           if (data) {
             isLocalFile = true;
-            const localProfile = JSON.parse(data).config;
+            const profileData = JSON.parse(data);
+            const localProfile = profileData.config;
             currentProfile = localProfile;
             nickName = "Local";
             displayName = currentProfile.displayName;
@@ -191,17 +202,17 @@ function setProfile(chosenName) {
             updateLevelUI();
             initializeColorSliders(!(currentTab === 'settings'));
             initializeColorSliders(true);
-              import('./itemLists.js').then(module => {
-                module.fetchProfileData('Local').finally(() => resolve());
-              }).catch(() => resolve());
+              import('./itemLists.js')
+                .then(module => module.fetchProfileData('Local', data))
+                .then(resolve, resolve);
           } else {
             isLocalFile = false;
-            setProfile(nickName).then(resolve).catch(reject);
+            setProfile(nickName === 'Local' ? 'Demo' : nickName).then(resolve, reject);
           }
         })
         .catch(error => {
           console.warn("Error reading local profile, falling back to default profile.", error);
-          setProfile(nickName).then(resolve).catch(reject);
+          setProfile(nickName === 'Local' ? 'Demo' : nickName).then(resolve, reject);
         });
     } else {
       let profileFile = `profiles/${chosenName.toLowerCase()}.json`;
@@ -210,7 +221,7 @@ function setProfile(chosenName) {
         .then(response => response.json())
         .then(data => {
           currentProfile = data.config;
-          nickName = currentProfile.displayName;
+          nickName = chosenName;
           displayName = currentProfile.displayName;
           if (chosenName === "Demo") {
             nickName = "Demo";
@@ -224,9 +235,9 @@ function setProfile(chosenName) {
           updateLevelUI();
           initializeColorSliders(!(currentTab === 'settings'));
           initializeColorSliders(true);
-          import('./itemLists.js').then(module => {
-            module.fetchProfileData(chosenName).finally(() => resolve());
-          }).catch(() => resolve());
+          import('./itemLists.js')
+            .then(module => module.fetchProfileData(chosenName))
+            .then(resolve, resolve);
         })
         .catch(error => {
           console.error(`Profile for ${chosenName} not found, loading profile Guest.`, error);
@@ -273,7 +284,12 @@ export function calculateLevelAndProgress(birthdayStr) {
 export function getCachedLevel() { return cachedLevel; }
 export function getCachedLevelProgress() { return cachedLevelProgress; }
 
-function setActiveTab(tab) {
+function setActiveTab(tab, playGlitch = true) {
+  const request = ++tabRequest;
+  ++subMenuRequest;
+  if (document.body.classList.contains('glitch-active')) stopGlitch();
+  savedTab = currentTab;
+  currentTab = tab;
   if (subMenuskeyDownListener) {
     document.removeEventListener('keydown', subMenuskeyDownListener);
     subMenuskeyDownListener = null;
@@ -301,11 +317,8 @@ function setActiveTab(tab) {
     activeItem.classList.add('active');
   }
 
-  try { triggerRandomGlitch(); } catch (e) { /* ignore if glitch fails */ }
-
-  loadTabContent(tab).then(() => {
-    savedTab = currentTab;
-    currentTab = tab;
+  return loadTabContent(tab, request).then(() => {
+    if (request !== tabRequest) return;
 
     if (tab === "stat") {
       updateLevelUI();
@@ -315,16 +328,35 @@ function setActiveTab(tab) {
     }
     if (tab === "radio") {
       return import('./radioWave.js').then(module => {
-          module.radioWave();
-        });
+        if (request === tabRequest) module.radioWave();
+      });
     }
+  }).then(() => {
+    if (!playGlitch || request !== tabRequest) return;
+    const subMenu = subMenuRequest;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (request === tabRequest && subMenu === subMenuRequest) triggerRandomGlitch();
+    }));
   }).catch(error => console.error(`Error loading ${tab} content:`, error));
 }
 
-function loadTabContent(tab) {
-  return fetch(`tabs/${tab}.html`)
-    .then(response => response.text())
+function readPage(name) {
+  if (!pages.has(name)) {
+    pages.set(name, fetch(`tabs/${name}.html`).then(response => {
+      if (!response.ok) throw new Error(`Failed to load ${name}: ${response.status}`);
+      return response.text();
+    }).catch(error => {
+      pages.delete(name);
+      throw error;
+    }));
+  }
+  return pages.get(name);
+}
+
+function loadTabContent(tab, request) {
+  return readPage(tab)
     .then(html => {
+      if (request !== tabRequest) return;
       const parser = new DOMParser();
       const doc = parser.parseFromString(html, 'text/html');
       const template = doc.querySelector('template');
@@ -336,7 +368,7 @@ function loadTabContent(tab) {
 
       if (tab === "stat" || tab === "inv" || tab === "data") {
         return import('./subMenus.js').then(module => {
-          module.initializeSubMenuActions();
+          if (request === tabRequest) return module.initializeSubMenuActions();
         });
       }
 
@@ -351,7 +383,7 @@ function loadTabContent(tab) {
 
       if (tab === "radio") {
         import('./itemLists.js').then(module => {
-          module.initializeItemListActions();
+          if (request === tabRequest) module.initializeItemListActions();
         });
         updateRadio();
       }
@@ -365,17 +397,20 @@ function loadTabContent(tab) {
 }
 
 export function loadSubMenuContent(category) {
+  const request = ++subMenuRequest;
+  if (document.body.classList.contains('glitch-active')) stopGlitch();
   const contentArea = document.getElementById('content-area');
   const tableContent = document.getElementById('table-content');
+  const activeSubMenu = document.querySelector('#interface .sub-nav-item.active');
+  const isCurrent = () => request === subMenuRequest && contentArea?.isConnected && activeSubMenu?.classList.contains('active');
   if (itemListskeyDownListener) {
     document.removeEventListener('keydown', itemListskeyDownListener);
     itemListskeyDownListener = null;
   }
 
-  fetch(`tabs/${category}.html`)
-    .then(response => response.text())
+  return readPage(category)
     .then(html => {
-      let tab = category.split("/")[0];
+      if (!isCurrent()) return;
       contentArea.innerHTML = html;
       const footerContent = document.getElementById('footer-content');
 
@@ -383,10 +418,7 @@ export function loadSubMenuContent(category) {
         if (footerContent) {
           tableContent.innerHTML = footerContent.innerHTML;
           import('./itemLists.js').then(module => {
-            try { module.updateLimbGaugesFromProfile(); } catch (e) { /* ignore */ }
-            setTimeout(() => {
-              const healthEl = document.getElementById('health-points');
-            }, 120);
+            if (isCurrent()) module.updateLimbGaugesFromProfile(0);
           }).catch(() => {});
         } else {
           tableContent.innerHTML = '';
@@ -399,41 +431,14 @@ export function loadSubMenuContent(category) {
         } else {
           document.getElementById("name").classList.remove("slow-blink");
         }
-        import('./itemLists.js').then(module => {
-          try { module.updateLimbGaugesFromProfile(); } catch (e) { console.warn('Failed to update limb gauges after loading status subpage', e); }
+        return import('./itemLists.js').then(module => {
+          if (!isCurrent()) return;
+          try { module.updateLimbGaugesFromProfile(0); } catch (e) { console.warn('Failed to update limb gauges after loading status subpage', e); }
           try { module.updateEquippedStats(); } catch(e) { console.warn('Failed to update equipped stats after loading status subpage', e); }
-          const retryDelays = [150, 350, 800];
-          retryDelays.forEach((d, i) => setTimeout(() => {
-            try { module.updateEquippedStats(); } catch(e) { /* ignore */ }
-          }, d));
         }).catch(err => console.warn('Failed to import itemLists for limb update', err));
       }
-      if (tab === "inv") {
-        import('./itemLists.js').then(module => {
-          setTimeout(() => {
-            module.fetchItemsData().then(() => {
-              module.initializeItemList(nickName, category);
-            });
-          }, 0);
-        });
-      }
-      if (category === "stat/perks" || category === "stat/special") {
-        import('./itemLists.js').then(module => {
-          setTimeout(() => {
-            module.fetchItemsData().then(() => {
-              module.initializeItemList(nickName, category);
-            });
-          }, 0);
-        });
-      }
-      if (category === "data/quests") {
-        import('./itemLists.js').then(module => {
-          setTimeout(() => {
-            module.fetchItemsData().then(() => {
-              module.initializeItemList(nickName, category);
-            });
-          }, 0);
-        });
+      if (category.startsWith('inv/') || ['stat/perks', 'stat/special', 'data/quests'].includes(category)) {
+        return import('./itemLists.js').then(module => module.initializeItemList(nickName, category, isCurrent));
       }
     })
     .catch(error => console.error('Failed to load content:', error));
@@ -454,7 +459,7 @@ function updateDateAndTimeContinuously() {
   };
 
   update();
-  setInterval(update, 60000);
+  clockTimer ??= setInterval(update, 60000);
 }
 
 function initializeColorSliders(force) {
@@ -847,6 +852,19 @@ function playMusic() {
   audio.play();
 }
 
+let glitchCleanup;
+
+function stopGlitch() {
+  clearTimeout(glitchCleanup);
+  const overlay = document.querySelector('body > .glitch-overlay');
+  if (overlay) {
+    overlay.className = 'glitch-overlay fixed';
+    overlay.replaceChildren();
+    overlay.style.zIndex = '';
+  }
+  document.body.classList.remove('glitch-active');
+}
+
 function triggerRandomGlitch(auto = false) {
   const chosen = (auto ? pickWeightedEffectFrom(autoGlitchWeights) : pickWeightedEffect()) || 'glitch-flicker';
   const container = document.getElementById('innerBody');
@@ -856,8 +874,11 @@ function triggerRandomGlitch(auto = false) {
   if (!overlay) {
     overlay = document.createElement('div');
     overlay.className = 'glitch-overlay fixed';
+    overlay.inert = true;
+    overlay.setAttribute('aria-hidden', 'true');
     document.body.appendChild(overlay);
   }
+  stopGlitch();
 
   const rect = container.getBoundingClientRect();
   overlay.style.left = rect.left + 'px';
@@ -867,80 +888,72 @@ function triggerRandomGlitch(auto = false) {
 
   const allClasses = ['glitch-scanline','glitch-flicker','glitch-slice','glitch-noise','glitch-jitter'];
   overlay.classList.remove(...allClasses);
+  void overlay.offsetWidth;
   overlay.classList.add(chosen);
 
   overlay.style.zIndex = 80;
 
   document.body.classList.add('glitch-active');
 
-  void overlay.offsetWidth;
-
-  if (chosen === 'glitch-slice' || chosen === 'glitch-jitter') {
-    overlay.innerHTML = '';
-    const rectInner = container.getBoundingClientRect();
+  const usesImageCopy = chosen === 'glitch-slice' || chosen === 'glitch-jitter';
+  if (usesImageCopy) {
     const cloneWrapper = document.createElement('div');
     cloneWrapper.style.position = 'absolute';
-    cloneWrapper.style.left = '0';
-    cloneWrapper.style.top = '0';
-    cloneWrapper.style.width = '100%';
-    cloneWrapper.style.height = '100%';
+    cloneWrapper.style.inset = '0';
     cloneWrapper.style.overflow = 'hidden';
     overlay.appendChild(cloneWrapper);
 
+    const makeCopy = (layer, transform) => {
+      const copy = container.cloneNode(true);
+      copy.querySelector('audio')?.remove();
+      copy.style.position = 'absolute';
+      copy.style.left = '0';
+      copy.style.top = '0';
+      copy.style.width = '100%';
+      layer.appendChild(copy);
+      copy.animate([{transform: 'translate(0, 0)'}, {transform}], {
+        duration: 420,
+        easing: 'cubic-bezier(.2,.7,.2,1)',
+        fill: 'forwards',
+      });
+    };
+
     if (chosen === 'glitch-slice') {
-      const slices = Math.round(Math.random()*17 + 3);
-      const sliceH = Math.round(rectInner.height / slices);
-      for (let i = 0; i < slices; i++) {
-        const slice = document.createElement('div');
-        slice.style.position = 'absolute';
-        slice.style.left = '0';
-        slice.style.width = '100%';
-        slice.style.height = sliceH + 'px';
-        slice.style.top = (i * sliceH) + 'px';
-        slice.style.overflow = 'hidden';
-        const cloned = container.cloneNode(true);
-        cloned.style.position = 'relative';
-        cloned.style.left = '0';
-        cloned.style.top = '0';
-        cloned.style.transform = 'translate3d(0,0,0)';
-        cloned.style.transition = `transform 420ms cubic-bezier(.2,.7,.2,1)`;
-        cloned.style.marginTop = (-i * sliceH) + 'px';
-        slice.appendChild(cloned);
-        cloneWrapper.appendChild(slice);
-        void cloned.offsetWidth;
-        const shift = (Math.random() > 0.5 ? 1 : -1) * (8 + Math.round(Math.random() * 16));
-        cloned.style.transform = `translateX(${shift}px)`;
+      const slices = Math.round(Math.random() * 17 + 3);
+      const layers = Array.from({length: Math.min(4, slices)}, () => []);
+      let layer = -1;
+      for (let index = 0; index < slices; index++) {
+        layer = (layer + 1 + Math.floor(Math.random() * (layers.length - 1))) % layers.length;
+        layers[layer].push(index);
       }
-    } else if (chosen === 'glitch-jitter') {
-      const cloned = container.cloneNode(true);
-      cloned.style.position = 'absolute';
-      cloned.style.left = '0';
-      cloned.style.top = '0';
-      cloned.style.width = '100%';
-      cloned.style.height = '100%';
-      cloned.style.transition = `transform 420ms cubic-bezier(.2,.7,.2,1)`;
-      cloneWrapper.appendChild(cloned);
-      void cloned.offsetWidth;
+      for (const bands of layers) {
+        if (bands.length === 0) continue;
+        const layer = document.createElement('div');
+        layer.style.position = 'absolute';
+        layer.style.inset = '0';
+        const stops = bands.flatMap(band => {
+          const top = 100 * band / slices;
+          const bottom = 100 * (band + 1) / slices;
+          return [`transparent ${top}%`, `black ${top}% ${bottom}%`, `transparent ${bottom}%`];
+        });
+        layer.style.maskImage = `linear-gradient(to bottom, ${stops.join(', ')})`;
+        cloneWrapper.appendChild(layer);
+        const shift = (Math.random() > 0.5 ? 1 : -1) * (8 + Math.round(Math.random() * 16));
+        makeCopy(layer, `translateX(${shift}px)`);
+      }
+    } else {
       const tx = (Math.random() > 0.5 ? 1 : -1) * (6 + Math.round(Math.random() * 8));
       const ty = (Math.random() > 0.5 ? 1 : -1) * (2 + Math.round(Math.random() * 4));
-  cloned.style.transform = `translate(${tx}px, ${ty}px)`;
+      makeCopy(cloneWrapper, `translate(${tx}px, ${ty}px)`);
     }
-
-    setTimeout(() => {
-      overlay.classList.remove(chosen);
-      overlay.innerHTML = '';
-      document.body.classList.remove('glitch-active');
-      overlay.style.zIndex = '';
-    }, 200);
-    return;
+    cloneWrapper.animate([{opacity: 1}, {opacity: 0}], {
+      duration: 200,
+      easing: 'steps(1, end)',
+      fill: 'forwards',
+    });
   }
 
-  setTimeout(() => {
-    overlay.classList.remove(chosen);
-    document.body.classList.remove('glitch-active');
-    overlay.innerHTML = '';
-    overlay.style.zIndex = '';
-  }, 600);
+  glitchCleanup = setTimeout(stopGlitch, usesImageCopy ? 200 : 600);
 }
 
 let autoGlitchConfig = {

@@ -4,6 +4,51 @@
   cursor: var(--cursor);
 }
 
+#crt {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 18px;
+  pointer-events: none;
+  z-index: 100000;
+}
+
+#crt::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(circle calc(max(100vw, 100vh) / 1.05),
+    transparent calc(min(100vw, 100vh) / 3), rgba(0, 0, 0, .25));
+}
+
+.crt-lines {
+  position: absolute;
+  inset: -3px 0;
+  mask-image: repeating-linear-gradient(to bottom,
+    rgba(0, 0, 0, .3) 0px, #000 1px, rgba(0, 0, 0, .3) 2px, transparent 2px 3px);
+  animation: crt-scroll 1.74533s linear infinite;
+}
+.crt-shimmer {
+  position: absolute;
+  inset: -250px 0;
+  background: repeating-linear-gradient(to bottom,
+    transparent 0px 9px, rgba(0, 0, 0, .08) 12px,
+    rgba(0, 0, 0, .17) 15px, rgba(0, 0, 0, .22) 18px,
+    rgba(0, 0, 0, .23) 20px 250px);
+  background-position: 0 3px;
+  animation: crt-shimmer 2.77778s linear infinite;
+}
+@keyframes crt-scroll {
+  0%, 50%, 100% { transform: translateY(0); }
+  12.5%, 37.5% { transform: translateY(-.354px); }
+  25% { transform: translateY(-.5px); }
+  62.5%, 87.5% { transform: translateY(.354px); }
+  75% { transform: translateY(.5px); }
+}
+@keyframes crt-shimmer {
+  to { transform: translateY(250px); }
+}
+
 .glitch-overlay {
   position: absolute;
   pointer-events: none;
@@ -254,10 +299,6 @@ body {
 #vault-boy {
   filter: saturate(var(--vbSat)) hue-rotate(var(--hue)) brightness(var(--vbBrightness));
 }
-.apparel-img {
-  filter: saturate(var(--apparelSat)) hue-rotate(var(--hue)) brightness(var(--apparelBrightness));
-}
-
 .black-icon {
   color: var(--light);
 }
@@ -812,25 +853,21 @@ td.status-overview-separator {
 #limbHealth {
   display: grid;
   grid-template-columns: auto auto auto;
-  background-image: url(images/vaultBoy.gif);
-  background-size: 125px 232.5px;
-  background-repeat: no-repeat;
-  background-position: center;
-  background-image: none;
   position: relative;
   margin-bottom: 3.62px;
 }
-#limbHealth::before {
-  content: "";
+#limbHealth .status-vault-boy {
   position: absolute;
   inset: 0;
-  background-image: url(images/vaultBoy.gif);
-  background-size: 125px 232.5px;
-  background-repeat: no-repeat;
-  background-position: center;
+  width: 125px;
+  height: 232.5px;
+  margin: auto;
   filter: saturate(var(--vbSat)) hue-rotate(var(--hue)) brightness(var(--vbBrightness));
   pointer-events: none;
-  z-index: -1;
+  z-index: 0;
+}
+body > #innerBody .status-vault-boy {
+  transform: translateZ(0);
 }
 #limbHealth > * { 
   position: relative; 
@@ -890,10 +927,12 @@ td.status-overview-separator {
   position: relative;
   height: 200px;
   text-align: center;
+  filter: saturate(var(--apparelSat)) hue-rotate(var(--hue)) brightness(var(--apparelBrightness));
 }
 .apparel-image-container > img {
-  position: fixed;
-  right: 120px;
+  position: absolute;
+  top: 0;
+  right: 20px;
 }
 #apparel-background {
   z-index: 10;

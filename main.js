@@ -2,14 +2,16 @@ const { app, BrowserWindow, ipcMain } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
-let mainWin, overlayWin;
+let mainWin;
 
 function createWindows() {
-  mainWin = new BrowserWindow({
+  const win = new BrowserWindow({
     width: 800,
     height: 480,
     frame: true,
     useContentSize: true,
+    show: false,
+    backgroundColor: '#000000',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: true,
@@ -17,42 +19,19 @@ function createWindows() {
       backgroundThrottling: false,
     },
   });
+  mainWin = win;
 
-  if (process.platform !== 'win32') mainWin.setFullScreen(true);
-
-  mainWin.loadFile('index.html');
-
-  overlayWin = new BrowserWindow({
-    parent: mainWin,
-    modal: false,
-    frame: false,
-    transparent: true,
-    resizable: false,
-    focusable: false,
-    hasShadow: false,
-    useContentSize: true,
-    webPreferences: { backgroundThrottling: false },
-    show: false,
+  win.loadFile('index.html').catch(error => {
+    console.error('Failed to load the Pip-Boy window:', error);
+    if (!win.isDestroyed()) win.show();
   });
-
-  overlayWin.setIgnoreMouseEvents(true, { forward: true });
-  overlayWin.loadFile('overlay.html');
-
-  const syncToContent = () => {
-    if (!mainWin || !overlayWin) return;
-    const cb = mainWin.getContentBounds();
-    overlayWin.setBounds(cb, /*animate*/false);
-    if (!overlayWin.isVisible()) overlayWin.showInactive();
-  };
-
-  mainWin.once('ready-to-show', syncToContent);
-  overlayWin.once('ready-to-show', syncToContent);
-  ['move','resize','enter-full-screen','leave-full-screen'].forEach(ev =>
-    mainWin.on(ev, syncToContent)
-  );
-
-  setTimeout(syncToContent, 50);
 }
+
+ipcMain.on('interface-ready', (event) => {
+  if (event.sender !== mainWin?.webContents) return;
+  if (process.platform !== 'win32') mainWin.setFullScreen(true);
+  mainWin.show();
+});
 
 ipcMain.handle('read-file', async (_event, filePath) => {
   return new Promise((resolve, reject) => {

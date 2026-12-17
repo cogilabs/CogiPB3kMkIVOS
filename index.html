@@ -1,7 +1,11 @@
 <!DOCTYPE html>
-<html>
+<html class="initializing">
 <head>
   <title>Pip-Boy Interface</title>
+  <style>
+    html.initializing { background: #000; }
+    html.initializing body { visibility: hidden; }
+  </style>
   <link rel="stylesheet" href="./node_modules/@fontsource/roboto/400.css">
   <link rel="stylesheet" href="./node_modules/@fontsource/roboto/700.css">
   <link rel="stylesheet" type="text/css" href="style.css">
@@ -23,6 +27,9 @@
         </div>
         <audio id="audio"></audio>
     </div>
+  <div id="crt" aria-hidden="true">
+    <div class="crt-lines"><div class="crt-shimmer"></div></div>
+  </div>
   <script type="module" src="renderer.js"></script>
 </body>
 </html>

@@ -2,7 +2,7 @@
 import { setSubMenusKeyDownListener, loadSubMenuContent } from './renderer.js';
 
 export function initializeSubMenuActions() {
-    const submenuItems = document.querySelectorAll('.sub-nav-item');
+    const submenuItems = document.querySelectorAll('body > #innerBody > #interface .sub-nav-item');
     
     submenuItems.forEach(item => {
         item.removeEventListener('click', setActiveAndCenterHandler); // Remove old listener to avoid duplicates
@@ -11,13 +11,13 @@ export function initializeSubMenuActions() {
     submenuItems[0].parentElement.setAttribute('style', 'transition: unset');
 
     setSubMenusKeyDownListener((event) => handleSubMenusKeys(event, submenuItems));
-    setActiveAndCenter(submenuItems[0])
+    return setActiveAndCenter(submenuItems[0]);
 }
 
 // Define a global function to handle left and right arrow key navigation
 export function handleSubMenusKeys(event, submenuItems) {
 
-    const activeItem = document.querySelector('.sub-nav-item.active');
+    const activeItem = document.querySelector('body > #innerBody > #interface .sub-nav-item.active');
     let newIndex;
     switch (event.code) {
     case 'KeyE':
@@ -41,7 +41,7 @@ function setActiveAndCenterHandler(event) {
 
 // Define a function to set the active submenu item and adjust view as needed
 export function setActiveAndCenter(selectedItem) {
-    const submenuItems = document.querySelectorAll('.sub-nav-item');
+    const submenuItems = selectedItem.parentElement.querySelectorAll('.sub-nav-item');
     let offsetMultiplier = 3.05;
     if (selectedItem != submenuItems[0]) selectedItem.parentElement.removeAttribute('style');
     submenuItems.forEach(item => {
@@ -53,7 +53,7 @@ export function setActiveAndCenter(selectedItem) {
     selectedItem.style.opacity = "1";
     
     const category = selectedItem.getAttribute('data-category');
-    loadSubMenuContent(category);
+    const loading = loadSubMenuContent(category);
     let currentTab = category.split("/")[0];
 
     if (currentTab == 'stat') {
@@ -64,7 +64,7 @@ export function setActiveAndCenter(selectedItem) {
         offsetMultiplier = 2;
     }
 
-    const submenu = document.querySelector('.submenu');
+    const submenu = selectedItem.parentElement;
     const submenuWidth = submenu.offsetWidth;
     const itemCenter = selectedItem.offsetLeft + selectedItem.offsetWidth / 2;
     const offset = -(itemCenter - submenuWidth / offsetMultiplier);
@@ -76,5 +76,6 @@ export function setActiveAndCenter(selectedItem) {
         const opacity = Math.max(0.01, 1 - 0.35 * distance);
         item.style.opacity = opacity.toString();
     });
+    return loading;
 }
 

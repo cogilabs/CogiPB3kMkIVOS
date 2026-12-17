@@ -1,27 +1,29 @@
 import { setItemListsKeyDownListener, updateRadio, getCachedLevel, calculateLevelAndProgress } from './renderer.js';
 
 let itemsData = {};
+let itemsLoad;
 let profileItems = {};
+let loadedProfile;
 
 export function fetchItemsData() {
-  return fetch('items.json')
+  itemsLoad ??= fetch('items.json')
     .then(response => response.json())
-    .then(data => {
-      itemsData = data;
-    })
+    .then(data => { itemsData = data; })
     .catch(error => {
+      itemsLoad = undefined;
       console.error('Failed to load items:', error);
     });
+  return itemsLoad;
 }
 
-export function fetchProfileData(nickName) {
+export function fetchProfileData(nickName, localProfileData) {
   return new Promise((resolve, reject) => {
     function applyProfileData(data) {
       profileItems = data;
-      updateTotalWeight(); // Update total weight after fetching profile data
-      updateFooterCaps(profileItems?.inv?.caps?.amount ? profileItems.inv.caps.amount : 0);
+      loadedProfile = nickName.toLowerCase();
+      updateInventoryFooter();
       try {
-        updateLimbGaugesFromProfile();
+        updateLimbGaugesFromProfile(0);
       } catch (err) {
         console.warn('Failed to update limb gauges from profile:', err);
       }
@@ -59,7 +61,7 @@ export function fetchProfileData(nickName) {
         });
     } else {
       const localProfilePath = window.electron.getLocalProfilePath();
-      window.electron.readFile(localProfilePath)
+      Promise.resolve(localProfileData ?? window.electron.readFile(localProfilePath))
         .then(data => {
           applyProfileData(JSON.parse(data));
           resolve();
@@ -72,11 +74,15 @@ export function fetchProfileData(nickName) {
   });
 }
 
-export function initializeItemList(nickName, tabPlusSubCategory) {
+export function initializeItemList(nickName, tabPlusSubCategory, isCurrent) {
   const subCategory = tabPlusSubCategory.split("/")[1];
-  fetchItemsData()
-    .then(() => fetchProfileData(nickName))
+  return fetchItemsData()
     .then(() => {
+      if (isCurrent() && loadedProfile !== nickName.toLowerCase()) return fetchProfileData(nickName);
+    })
+    .then(() => {
+      if (!isCurrent()) return;
+
       if (subCategory !== 'special') {
         populateInventory(tabPlusSubCategory);
         if (subCategory === 'apparel') {
@@ -87,8 +93,9 @@ export function initializeItemList(nickName, tabPlusSubCategory) {
       } else {
         updateSpecialAttributes();
       }
+      updateInventoryFooter();
+      initializeItemListActions();
     })
-    .then(() => initializeItemListActions())
     .catch(error => {
       console.error('Error initializing item list:', error);
     });
@@ -217,7 +224,7 @@ function populateInventory(tabPlusSubCategory) {
 }
 
 export function initializeItemListActions() {
-  const itemListItems = document.querySelectorAll('.itemList-item');
+  const itemListItems = document.querySelectorAll('body > #innerBody > #interface .itemList-item');
 
   if (itemListItems.length === 0) return;
 
@@ -233,7 +240,7 @@ export function initializeItemListActions() {
 
 // Define a global function to handle left and right arrow key navigation
 export function handleItemListsKeys(event, itemListsItem) {
-  const activeItem = document.querySelector('.itemList-item.active');
+  const activeItem = document.querySelector('body > #innerBody > #interface .itemList-item.active');
   let newIndex;
   switch (event.code) {
     case 'KeyW':
@@ -281,7 +288,7 @@ export function setItemActive(selectedItem) {
     });
   }
 
-  const itemListItems = document.querySelectorAll('.itemList-item');
+  const itemListItems = document.querySelectorAll('body > #innerBody > #interface .itemList-item');
 
   itemListItems.forEach(item => {
     item.classList.remove('active');
@@ -296,7 +303,6 @@ export function setItemActive(selectedItem) {
   const itemType = selectedItem.getAttribute('item-type');
   if (itemId != "loading")
     updateItemDetails(itemId, itemType);
-  try { updateEquippedStats(); } catch(e) {}
 }
 
 function setEquippedState(selectedItem, state) {
@@ -445,21 +451,12 @@ function clearApparelBlink() {
 }
 
 function scrollIntoViewIfNeeded(element) {
-  const listContainer = document.getElementsByClassName('itemList');
-
-  if (listContainer.length === 0) {
-    console.error('List container not found.');
-    return;
-  }
-
-  const elemRect = element.getBoundingClientRect(); // Get element's rect relative to viewport
-  const contRect = listContainer[0].getBoundingClientRect(); // Get container's rect relative to viewport
-
-  if (elemRect.bottom > contRect.bottom) {
-    element.scrollIntoView(false); // Align the element with the bottom of the container
-  } else if (elemRect.top < contRect.top) {
-    element.scrollIntoView(); // Align the element with the top of the container
-  }
+  const list = element.closest('.itemList');
+  if (!list) return;
+  const item = element.getBoundingClientRect();
+  const bounds = list.getBoundingClientRect();
+  if (item.bottom > bounds.bottom) list.scrollTop += item.bottom - bounds.bottom;
+  else if (item.top < bounds.top) list.scrollTop -= bounds.top - item.top;
 }
 
 function updateItemDetails(itemId, itemType) {
@@ -676,6 +673,12 @@ function updateFooterCaps(caps) {
   if (capsElement) {
     capsElement.innerHTML = `<svg class="black-icon" height="20" width="20" style="margin: -3.5px 0" role="img"><use href="#icon-caps"></use></svg>&nbsp;&nbsp;${Math.round(caps)}`;
   } 
+}
+
+function updateInventoryFooter() {
+  if (!document.getElementById('weight')) return;
+  updateTotalWeight();
+  updateFooterCaps(profileItems.inv?.caps?.amount || 0);
 }
 
 function updateTotalWeight() {
