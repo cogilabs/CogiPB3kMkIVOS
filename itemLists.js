@@ -3,7 +3,6 @@ import { setItemListsKeyDownListener, updateRadio, getCachedLevel, calculateLeve
 let itemsData = {};
 let itemsLoad;
 let profileItems = {};
-let loadedProfile;
 
 export function fetchItemsData() {
   itemsLoad ??= fetch('items.json')
@@ -16,70 +15,13 @@ export function fetchItemsData() {
   return itemsLoad;
 }
 
-export function fetchProfileData(nickName, localProfileData) {
-  return new Promise((resolve, reject) => {
-    function applyProfileData(data) {
-      profileItems = data;
-      loadedProfile = nickName.toLowerCase();
-      updateInventoryFooter();
-      try {
-        updateLimbGaugesFromProfile(0);
-      } catch (err) {
-        console.warn('Failed to update limb gauges from profile:', err);
-      }
-      try { updateEquippedStats(); } catch(e) {}
-    }
-
-    function fetchAndApply(file) {
-      return fetch(file)
-        .then(response => {
-          if (!response.ok) {
-            throw new Error('File not found');
-          }
-          return response.json();
-        })
-        .then(data => {
-          applyProfileData(data);
-        });
-    }
-
-    if (nickName != "Local") {
-      const defaultFileName = 'profiles/guest.json';
-      let userFileName = `profiles/${nickName.toLowerCase()}.json`;
-    
-      if (nickName == 'Demo') userFileName = defaultFileName;
-    
-      fetchAndApply(userFileName)
-        .catch(error => {
-          console.warn(`Failed to load ${userFileName}, trying ${defaultFileName}.`, error);
-          return fetchAndApply(defaultFileName);
-        })
-        .then(() => resolve())
-        .catch(error => {
-          console.error('Failed to load profile items:', error);
-          reject(error);
-        });
-    } else {
-      const localProfilePath = window.electron.getLocalProfilePath();
-      Promise.resolve(localProfileData ?? window.electron.readFile(localProfilePath))
-        .then(data => {
-          applyProfileData(JSON.parse(data));
-          resolve();
-        })
-        .catch(error => {
-          console.error('Failed to load profile items:', error);
-          reject(error);
-        });
-    }
-  });
+export function setProfileItems(profile) {
+  profileItems = profile;
 }
 
-export function initializeItemList(nickName, tabPlusSubCategory, isCurrent) {
+export function initializeItemList(tabPlusSubCategory, isCurrent) {
   const subCategory = tabPlusSubCategory.split("/")[1];
   return fetchItemsData()
-    .then(() => {
-      if (isCurrent() && loadedProfile !== nickName.toLowerCase()) return fetchProfileData(nickName);
-    })
     .then(() => {
       if (!isCurrent()) return;
 

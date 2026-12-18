@@ -49,6 +49,71 @@
   to { transform: translateY(250px); }
 }
 
+html.powering-off,
+.powering-off body {
+  background-color: #000;
+}
+
+.powering-off #innerBody,
+.powering-off #crt,
+.powering-off #poweroff-dialog {
+  animation: crt-poweroff-collapse 300ms ease-in both;
+}
+
+.powering-off #poweroff-dialog::backdrop {
+  animation: crt-poweroff-backdrop 150ms linear both;
+}
+
+.powering-off body::before,
+.powering-off body::after {
+  content: '';
+  position: fixed;
+  z-index: 100001;
+  pointer-events: none;
+  border-radius: 50%;
+  background-color: var(--light);
+  box-shadow: 0 0 7px var(--light);
+}
+
+.powering-off body::before {
+  top: calc(50% - 2px);
+  left: calc(50% - 2px);
+  width: 4px;
+  height: 4px;
+  animation: crt-poweroff-point 300ms linear both;
+}
+
+.powering-off body::after {
+  top: calc(50% - 1px);
+  left: 4%;
+  right: 4%;
+  height: 2px;
+  animation: crt-poweroff-line 300ms ease-in both;
+}
+
+@keyframes crt-poweroff-collapse {
+  0% { transform: scaleY(1); opacity: 1; }
+  47% { transform: scaleY(.008); opacity: .7; }
+  55%, 100% { transform: scaleY(.004); opacity: 0; }
+}
+
+@keyframes crt-poweroff-backdrop {
+  to { opacity: 0; }
+}
+
+@keyframes crt-poweroff-line {
+  0%, 42% { transform: scaleX(1); opacity: 0; }
+  50%, 56% { transform: scaleX(1); opacity: 1; }
+  78% { opacity: 1; }
+  85%, 100% { transform: scaleX(.006); opacity: 0; }
+}
+
+@keyframes crt-poweroff-point {
+  0%, 75% { transform: scale(.7); opacity: 0; }
+  83%, 90% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(.65); opacity: 0; }
+}
+
 .glitch-overlay {
   position: absolute;
   pointer-events: none;
@@ -344,31 +409,57 @@ input[type="range"]::-webkit-slider-thumb {
   margin-left: 20px;
 }
 
-.profile-btn {
+.settings-button {
   color: inherit;
-  height: 30px;
-  width: 60px;
+  min-height: 30px;
+  padding: 4px 12px;
   background-color: var(--dark);
   border: solid 1px var(--light);
-  margin: 0 10px;
   cursor: var(--cursor);
 }
 
-.profile-btn:active {
+.profile-btn {
+  width: 60px;
+  margin: 0 10px;
+  padding: 0;
+}
+
+.settings-button:active {
   background-color: var(--medium);
 }
 
-.selected label {
+.slider-container:focus-within label {
   color: var(--darkText);
   font-weight: bold;
   background-color: var(--light);
 }
 
-button.selected {
+.settings-button:focus {
   color: var(--darkText);
   font-weight: bold;
   background-color: var(--light);
   outline: none;
+}
+
+#poweroff-dialog {
+  width: min(390px, 85vw);
+  padding: 18px;
+  color: var(--light);
+  background-color: var(--dark);
+  border: 1px solid var(--light);
+}
+
+#poweroff-dialog::backdrop {
+  background-color: rgba(0, 0, 0, .65);
+}
+
+#poweroff-dialog h2 {
+  font-size: 20px;
+  margin: 0;
+}
+
+#poweroff-dialog button + button {
+  margin-left: 8px;
 }
 
 /*---*/

@@ -4,6 +4,7 @@ let currentTab = 'stat';
 let savedTab = currentTab;
 let tabRequest = 0;
 let subMenuRequest = 0;
+let profileRequest = 0;
 let clockTimer;
 const pages = new Map();
 let subMenuskeyDownListener;
@@ -11,10 +12,7 @@ let itemListskeyDownListener;
 let settingsKeyListener;
 let mapKeyListener;
 
-let nickName = "Demo";
-
 const profilesList = ["guest", "david", "marie"];
-let currentProfile = {};
 let isLocalFile = false;
 let isMusicPlaying = false;
 let isMusicRunning = false;
@@ -127,7 +125,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     vaultBoy.src = 'images/vaultBoy.gif';
     await Promise.all([
       injectIconSprite(),
-      import('./itemLists.js').then(module => module.fetchItemsData()).then(() => setProfile('Local')),
+      import('./itemLists.js').then(module => module.fetchItemsData()).then(initializeProfile),
       document.fonts.load('17px Roboto'),
       document.fonts.load('700 17px Roboto'),
       vaultBoy.decode().catch(() => {}),
@@ -184,73 +182,64 @@ function addLeadingZero(num) {
   return num < 10 ? `0${num}` : num;
 }
 
-function setProfile(chosenName) {
-  return new Promise((resolve, reject) => {
-    if (chosenName === "Local") {
-      const localProfilePath = window.electron.getLocalProfilePath();
-      window.electron.readFile(localProfilePath)
-        .then(data => {
-          if (data) {
-            isLocalFile = true;
-            const profileData = JSON.parse(data);
-            const localProfile = profileData.config;
-            currentProfile = localProfile;
-            nickName = "Local";
-            displayName = currentProfile.displayName;
-            hueValue = currentProfile.hue;
-            satValue = currentProfile.sat;
-            lightValue = currentProfile.light;
-            birthday = new Date(currentProfile.birthday);
-            updateLevelUI();
-            applyPalette(hueValue, satValue, lightValue);
-            if (currentTab === 'settings') initializeColorSliders();
-              import('./itemLists.js')
-                .then(module => module.fetchProfileData('Local', data))
-                .then(resolve, resolve);
-          } else {
-            isLocalFile = false;
-            setProfile(nickName === 'Local' ? 'Demo' : nickName).then(resolve, reject);
-          }
-        })
-        .catch(error => {
-          console.warn("Error reading local profile, falling back to default profile.", error);
-          setProfile(nickName === 'Local' ? 'Demo' : nickName).then(resolve, reject);
-        });
-    } else {
-      let profileFile = `profiles/${chosenName.toLowerCase()}.json`;
-      if (chosenName === "Demo") profileFile = `profiles/guest.json`;
-      fetch(profileFile)
-        .then(response => response.json())
-        .then(data => {
-          currentProfile = data.config;
-          nickName = chosenName;
-          displayName = currentProfile.displayName;
-          if (chosenName === "Demo") {
-            nickName = "Demo";
-            displayName = "DEMO MODE";
-          }
-          if (chosenName === "guest") displayName = '&nbsp;';
-          hueValue = currentProfile.hue;
-          satValue = currentProfile.sat;
-          lightValue = currentProfile.light;
-          birthday = new Date(currentProfile.birthday);
-          updateLevelUI();
-          applyPalette(hueValue, satValue, lightValue);
-          if (currentTab === 'settings') initializeColorSliders();
-          import('./itemLists.js')
-            .then(module => module.fetchProfileData(chosenName))
-            .then(resolve, resolve);
-        })
-        .catch(error => {
-          console.error(`Profile for ${chosenName} not found, loading profile Guest.`, error);
-          if (chosenName !== "Guest") {
-            setProfile("Guest").then(resolve).catch(reject);
-          } else {
-            reject(error);
-          }
-        });
-    }
-  });
+async function initializeProfile() {
+  try {
+    isLocalFile = await setProfile('Local');
+    if (isLocalFile) return;
+  } catch (error) {
+    console.warn('Error reading local profile, loading Demo.', error);
+  }
+  await setProfile('Demo');
+}
+
+async function setProfile(chosenName, isCurrent = () => true) {
+  let profile;
+  if (chosenName === 'Local') {
+    const data = await window.electron.readFile(window.electron.getLocalProfilePath());
+    if (!data) return false;
+    profile = JSON.parse(data);
+  } else {
+    const file = chosenName === 'Demo' ? 'guest' : chosenName;
+    const response = await fetch(`profiles/${file}.json`);
+    if (!response.ok) throw new Error(`Failed to load profile ${file}: ${response.status}`);
+    profile = await response.json();
+  }
+
+  const { config } = profile;
+  if (!config || typeof config !== 'object') throw new Error('Missing profile configuration');
+  const { setProfileItems } = await import('./itemLists.js');
+  if (!isCurrent()) return false;
+
+  displayName = config.displayName ?? '';
+  if (chosenName === 'Demo') displayName = 'DEMO MODE';
+  if (chosenName === 'guest') displayName = '\u00a0';
+  hueValue = config.hue;
+  satValue = config.sat;
+  lightValue = config.light;
+  birthday = new Date(config.birthday);
+  setProfileItems(profile);
+  updateLevelUI();
+  applyPalette(hueValue, satValue, lightValue);
+  return true;
+}
+
+async function selectProfile(chosenName, label) {
+  const request = ++profileRequest;
+  const settingsTab = tabRequest;
+  const isCurrent = () => request === profileRequest && settingsTab === tabRequest;
+  const errorMessage = document.getElementById('profile-error');
+  errorMessage.hidden = true;
+  try {
+    const applied = await setProfile(chosenName, isCurrent);
+    if (!isCurrent()) return;
+    if (!applied) throw new Error('Profile file missing');
+    await setActiveTab(savedTab);
+  } catch (error) {
+    if (!isCurrent()) return;
+    console.warn(`Failed to apply profile ${chosenName}`, error);
+    errorMessage.textContent = `Unable to load the ${label} profile.`;
+    errorMessage.hidden = false;
+  }
 }
 
 function updateLevelUI() {
@@ -290,7 +279,7 @@ function setActiveTab(tab, playGlitch = true) {
   const request = ++tabRequest;
   ++subMenuRequest;
   if (document.body.classList.contains('glitch-active')) stopGlitch();
-  savedTab = currentTab;
+  if (tab === 'settings' && currentTab !== 'settings') savedTab = currentTab;
   currentTab = tab;
   if (subMenuskeyDownListener) {
     document.removeEventListener('keydown', subMenuskeyDownListener);
@@ -376,7 +365,11 @@ function loadTabContent(tab, request) {
 
       if (tab === "settings") {
         initializeColorSliders();
-        initializeSettingsKeyNavigation();
+        return window.electron.canPowerOff().then(available => {
+          if (request !== tabRequest) return;
+          if (available) initializePowerOff();
+          initializeSettingsKeyNavigation();
+        });
       }
 
       if (tab === "map") {
@@ -427,7 +420,7 @@ export function loadSubMenuContent(category) {
         }
       }
       if (category === "stat/status") {
-        document.getElementById("name").innerHTML = displayName;
+        document.getElementById("name").textContent = displayName;
         if (displayName === "DEMO MODE") {
           document.getElementById("name").classList.add("slow-blink");
         } else {
@@ -440,7 +433,7 @@ export function loadSubMenuContent(category) {
         }).catch(err => console.warn('Failed to import itemLists for limb update', err));
       }
       if (category.startsWith('inv/') || ['stat/perks', 'stat/special', 'data/quests'].includes(category)) {
-        return import('./itemLists.js').then(module => module.initializeItemList(nickName, category, isCurrent));
+        return import('./itemLists.js').then(module => module.initializeItemList(category, isCurrent));
       }
     })
     .catch(error => console.error('Failed to load content:', error));
@@ -501,27 +494,20 @@ function initializeColorSliders() {
   if (profileButtonsContainer) {
     profileButtonsContainer.innerHTML = '<span>Choose an existing profile:&nbsp;</span>';
 
-    if (isLocalFile) {
-      const localButton = document.createElement('button');
-      localButton.className = 'profile-btn';
-      localButton.dataset.profile = "local";
-      localButton.textContent = "Local";
-      localButton.addEventListener('click', () => setProfile("Local"));
-      profileButtonsContainer.appendChild(localButton);
-    }
-
-    profilesList.forEach(profileName => {
+    const availableProfiles = isLocalFile ? ['Local', ...profilesList] : profilesList;
+    availableProfiles.forEach(profileName => {
       const button = document.createElement('button');
-      button.className = 'profile-btn';
-      button.dataset.profile = profileName;
+      button.className = 'settings-button profile-btn';
+      button.dataset.profile = profileName.toLowerCase();
       button.textContent = profileName.charAt(0).toUpperCase() + profileName.slice(1);
-      button.addEventListener('click', () => setProfile(profileName));
+      button.addEventListener('click', () => selectProfile(profileName, button.textContent));
       profileButtonsContainer.appendChild(button);
     });
   }
 }
 
 document.addEventListener('keydown', (event) => {
+  if (currentTab === 'settings' && document.querySelector('#poweroff-dialog[open]')) return;
   switch (event.code) {
     case 'Digit1':
       if (currentTab !== 'stat')
@@ -545,7 +531,6 @@ document.addEventListener('keydown', (event) => {
       break;
     case 'KeyP':
       if (currentTab !== 'settings') {
-        savedTab = currentTab;
         setActiveTab('settings');
       } else {
         setActiveTab(savedTab);
@@ -557,68 +542,95 @@ document.addEventListener('keydown', (event) => {
 });
 
 function initializeSettingsKeyNavigation() {
-  let currentElementIndex = 0;
-  const elements = [
-    document.getElementById('hue-slider'),
-    document.getElementById('sat-slider'),
-    document.getElementById('light-slider'),
-    ...document.querySelectorAll('.profile-btn')
-  ];
-
-  if (elements.length > 0) {
-    elements[currentElementIndex].focus();
-    elements[currentElementIndex].parentElement.classList.add('selected');
-  }
-
-  const settingsKeyListenerHandler = (event) => {
-    if (currentTab === "settings") {
-      switch (event.code) {
-        case 'KeyW':
-          elements[currentElementIndex].parentElement.classList.remove('selected');
-          elements[currentElementIndex].classList.remove('selected');
-          currentElementIndex = (currentElementIndex > 0) ? currentElementIndex - 1 : elements.length - 1;
-          elements[currentElementIndex].focus();
-          if (elements[currentElementIndex].type === 'range') {
-            elements[currentElementIndex].parentElement.classList.add('selected');
-          } else {
-            elements[currentElementIndex].classList.add('selected');
-          }
-          break;
-        case 'KeyS':
-          elements[currentElementIndex].parentElement.classList.remove('selected');
-          elements[currentElementIndex].classList.remove('selected');
-          currentElementIndex = (currentElementIndex < elements.length - 1) ? currentElementIndex + 1 : 0;
-          elements[currentElementIndex].focus();
-          if (elements[currentElementIndex].type === 'range') {
-            elements[currentElementIndex].parentElement.classList.add('selected');
-          } else {
-            elements[currentElementIndex].classList.add('selected');
-          }
-          break;
-        case 'KeyQ':
-          if (elements[currentElementIndex].type === 'range') {
-            elements[currentElementIndex].value = Math.max(elements[currentElementIndex].min, elements[currentElementIndex].value - 1);
-            elements[currentElementIndex].dispatchEvent(new Event('input'));
-          }
-          break;
-        case 'KeyE':
-          if (elements[currentElementIndex].type === 'range') {
-            elements[currentElementIndex].value = Math.min(elements[currentElementIndex].max, parseInt(elements[currentElementIndex].value) + 1);
-            elements[currentElementIndex].dispatchEvent(new Event('input'));
-          } else {
-            elements[currentElementIndex].click();
-            setActiveTab(savedTab);
-          }
-          break;
-      }
-    }
-  };
-
+  const settings = document.getElementById('settings-template');
+  const elements = Array.from(settings.querySelectorAll('input[type="range"], .profile-btn, #poweroff-button:not([hidden])'));
+  const dialog = settings.querySelector('#poweroff-dialog');
+  elements[0].focus();
   if (settingsKeyListener) {
     document.removeEventListener('keydown', settingsKeyListener);
   }
-  settingsKeyListener = settingsKeyListenerHandler;
-  document.addEventListener('keydown', settingsKeyListenerHandler);
+  settingsKeyListener = event => {
+    if (dialog.open) return;
+    const active = document.activeElement;
+    const index = elements.indexOf(active);
+    switch (event.code) {
+      case 'KeyW':
+        elements[index > 0 ? index - 1 : elements.length - 1].focus();
+        break;
+      case 'KeyS':
+        elements[(index + 1) % elements.length].focus();
+        break;
+      case 'KeyQ':
+      case 'KeyE':
+        if (index === -1) return;
+        if (active.type === 'range') {
+          if (event.code === 'KeyQ') active.stepDown();
+          else active.stepUp();
+          active.dispatchEvent(new Event('input'));
+        } else if (event.code === 'KeyE' && !event.repeat) {
+          active.click();
+        }
+        break;
+    }
+  };
+  document.addEventListener('keydown', settingsKeyListener);
+}
+
+function initializePowerOff() {
+  const trigger = document.getElementById('poweroff-button');
+  const dialog = document.getElementById('poweroff-dialog');
+  const cancel = document.getElementById('poweroff-cancel');
+  const confirm = document.getElementById('poweroff-confirm');
+  const status = document.getElementById('poweroff-status');
+  const audio = document.getElementById('audio');
+
+  trigger.hidden = false;
+  trigger.addEventListener('click', () => {
+    if (dialog.open) return;
+    ++profileRequest;
+    status.hidden = true;
+    dialog.showModal();
+    cancel.focus();
+  });
+  cancel.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => trigger.focus());
+  dialog.addEventListener('cancel', event => {
+    if (confirm.disabled) event.preventDefault();
+  });
+  dialog.addEventListener('keydown', event => {
+    event.stopPropagation();
+    if (confirm.disabled) return;
+    if (event.code === 'KeyW') cancel.focus();
+    if (event.code === 'KeyS') confirm.focus();
+    if (event.code === 'KeyE' && !event.repeat && [cancel, confirm].includes(document.activeElement)) {
+      document.activeElement.click();
+    }
+  });
+  confirm.addEventListener('click', async () => {
+    if (!dialog.open || confirm.disabled) return;
+    cancel.disabled = true;
+    confirm.disabled = true;
+    status.textContent = 'Requesting shutdown…';
+    status.hidden = false;
+    status.focus();
+    const wasPlaying = !audio.paused;
+    audio.pause();
+    stopGlitch();
+    document.documentElement.classList.add('powering-off');
+
+    try {
+      await window.electron.powerOff();
+      status.textContent = 'Shutting down…';
+    } catch (error) {
+      document.documentElement.classList.remove('powering-off');
+      console.error('Failed to shut down the Pip-Boy:', error);
+      if (wasPlaying) audio.play().catch(error => console.warn('Unable to resume the radio:', error));
+      status.textContent = 'Shutdown failed. Try again or cancel.';
+      cancel.disabled = false;
+      confirm.disabled = false;
+      cancel.focus();
+    }
+  });
 }
 
 function initializeMapKeyNavigation() {
@@ -684,7 +696,7 @@ export function updateRadio(item) {
 
 async function getSongs() {
   try {
-    songList = await window.electron.invoke('get-songs');
+    songList = await window.electron.getSongs();
     shuffleSongs();
   } catch (error) {
     console.error('Failed to load songs:', error);
@@ -733,6 +745,7 @@ function stopGlitch() {
 }
 
 function triggerRandomGlitch(auto = false) {
+  if (document.documentElement.classList.contains('powering-off')) return;
   const chosen = (auto ? pickWeightedEffectFrom(autoGlitchWeights) : pickWeightedEffect()) || 'glitch-flicker';
   const container = document.getElementById('innerBody');
   if (!container) return;
