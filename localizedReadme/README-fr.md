@@ -18,6 +18,7 @@ Le **Cogilabs Pip-Boy 3000 Mk4** est une version du Pip-Boy de Fallout 4 que je 
 - [L'application](#lapplication)
   - [Fichier de profil](#fichier-de-profil)
   - [Personnalisation des couleurs](#personnalisation-des-couleurs)
+  - [Éteindre le Pip-Boy](#éteindre-le-pip-boy)
   - [Affichage de l'inventaire](#affichage-de-linventaire)
   - [Carte](#carte)
   - [Radio](#radio)
@@ -42,7 +43,7 @@ Pour le moment, j'attends la livraison de mes composants, donc je travaille sur 
   
 ![La page de statut](/readme_sources/images/status.png)  
   
-L'application est principalement une reproduction de l'interface de Fallout 4, avec un overlay animé de "scanlines" plutôt sympa et des animations "glitch". Pour le contenu, il y a des fichiers de profil. 
+L'application est principalement une reproduction de l'interface du Pip-Boy de Fallout 4, avec un overlay animé de "scanlines" plutôt sympa et des animations "glitch". Pour le contenu, il y a des fichiers de profil. 
 
 ### Fichier de profil
   
@@ -75,11 +76,11 @@ Trois fichiers de profil sont codés en dur :
 - Mon propre profil, affichant "David", en jaune et bien sûr avec un inventaire et des compétences personnalisés.  
 - Le profil de ma fiancée, affichant "Marie" et en rose, également avec un inventaire et des compétences personnalisés.  
 
-Vous pouvez les charger en utilisant l'onglet des paramètres (l'espace vide à gauche de l'onglet STAT, ou en appuyant sur "P" sur votre clavier).  
+Vous pouvez les charger dans l'onglet des paramètres (l'espace vide à gauche de STAT, ou `P` au clavier). Une fois le profil chargé, l'application revient à l'onglet où vous étiez.
 
 Ensuite, il y a *votre* profil. 
 Si un fichier de profil nommé `local.json` est placé dans `<dossier personnel>/pipBoy/`, il sera automatiquement chargé au démarrage du Pip-Boy. S'il existe, un bouton "Local" est ajouté à l'onglet des paramètres pour le charger à nouveau s'il a été changé pour un autre.  
-S'il n'existe pas, le "mode démo" est chargé, utilisant le profil invité mais affichant "MODE DÉMO" à la place du nom d'utilisateur sur la page de statut.  
+Si le fichier manque ou ne peut pas être chargé, l'application utilise le profil invité et affiche "DEMO MODE" sur la page de statut.
 
 **Nouveau !** Un ***outil de creation de profil*** en cours de développement est disponible [ici](https://cogilabs.eu/pipBoyProfileCreator/).  
 Je recommande de l'utiliser pour créer votre fichier de profil.  
@@ -105,11 +106,17 @@ Vous trouverez trois curseurs :
 → Indique l'intensité de votre couleur, de 0 (noir et blanc) à 100 (très coloré).  
   
 - Clarté  
-→ Représente la clarté de votre couleur. Attention : clarte ≠ luminosité, au dessus de 60, la clarté affecte également la saturation.  
+→ Va du noir à 0 au blanc à 100. Avec une clarté très basse, certains détails deviennent difficiles à voir.
   
-Cette page de paramètres permet des configurations sympas comme par exemple celle de ma fiancée :  
+Le texte, les icônes et les illustrations partagent maintenant la même palette. Le Vault Boy, les animations S.P.E.C.I.A.L., les perks, les objets et la carte gardent leurs propres nuances quand on change de couleur. Ça permet des configurations sympas comme par exemple celle de ma fiancée :
     
 ![Page de statut rose](/readme_sources/images/pinkStatus.png)
+
+### Éteindre le Pip-Boy
+
+Sur la Raspberry Pi, il y a un bouton **SHUT DOWN** en bas des paramètres. Sélectionnez-le, puis confirmez avec **Shut down**. **Cancel** est sélectionné au départ. Sur un clavier AZERTY, utilisez `Z`/`S` pour vous déplacer et `E` pour valider.
+
+J'ai ajouté un petit effet d'extinction CRT de 300 ms. L'image se replie en une ligne de la couleur du profil, puis en un point avant de passer au noir. Attendez la fin de l'arrêt de la Pi avant de débrancher l'alimentation. Le bouton passe par `sudo` et le compte qui lance l'application doit pouvoir exécuter `/usr/bin/systemctl poweroff` sans demande de mot de passe.
 
 ### Affichage de l'inventaire
 
@@ -126,6 +133,8 @@ Dans l'onglet inventaire, votre inventaire (défini dans votre fichier de profil
 Les statistiques des objets (dans le tableau) proviennent du fichier [`items.json`](/items.json), à l'exception de la quantité de munitions, qui provient de votre fichier de profil.  
   
 Pour le moment, l'état équipé est statique (ce qui a du sens pour un cosplay) et est défini dans le fichier de profil.
+
+Dans APPAREL, la pièce d'armure sélectionnée pulse sur le Vault Boy pour qu'on voie où elle se porte.
   
 Les pieds de page sont interactifs, le poids est calculé en fonction de votre inventaire actuel. Le pied de page de l'onglet des armes affichera les dégâts de votre arme équipée, le pied de page de l'onglet des vêtements affiche la protection de l'armure, et celui des soins votre barre de HP.  
   
@@ -133,10 +142,11 @@ Les icônes sur la page de statut sont également interactives et affichent les 
   
 ### Carte
 
-Pour la carte, comme c'est principalement pour des cosplays lors des conventions, elle affiche une version fortement éditée d'une image (pour l'instant images/nim.png).  
+Pour la carte, comme c'est principalement pour des cosplays lors des conventions, elle affiche une version fortement éditée d'une image (pour l'instant [`images/maps/nim.png`](/images/maps/nim.png)).
+
 J'ai prévu de charger la carte de la convention où je vais juste avant d'y aller, pour avoir la carte locale.  
   
-J'ai testé avec une version basse résolution de la carte de la dernière convention locale de ma ville, juste pour voir. Les filtres CSS fonctionnent très bien pour créer une carte "Pip-Boyifiée" avec n'importe quelle image :  
+J'ai testé avec une carte basse résolution d'une convention locale, juste pour voir. Elle reprend la palette du reste de l'interface pour donner cette carte "Pip-Boyifiée".
   
 ![Carte](/readme_sources/images/map.png)  
   
@@ -156,7 +166,7 @@ Pour mon Pip-Boy, j'ai ajouté la plupart des musiques de Fallout 4 et Fallout 7
   
 ![Radio](/readme_sources/images/radio.png) 
   
-Comme des amis souhaitent me rejoindre quand j'aurais terminé le projet, je travaille actuellement sur une méthode pour synchroniser la radio entre plusieurs Pip-Boys afin que des amis puissent l'utiliser simultanément.
+Comme des amis souhaitent me rejoindre quand j'aurai terminé le projet, je travaille actuellement sur une méthode pour synchroniser la radio entre plusieurs Pip-Boys afin que des amis puissent l'utiliser simultanément.
 
 ### Statut
 
@@ -186,9 +196,9 @@ Pour les onglets Données et Carte, le pied de page affiche la date et l'heure, 
 La partie physique du Pip-Boy est faite de:  
 (Tout ici peut changer à tout moment)  
   
-- 1 Raspberry 3B+ avec 1Gb RAM et Raspbian installé
-- 1 écran tactile de 5 pouces
-- 1 Powerboost 1000C
+- 1 Raspberry Pi 3B+ avec 1 Go de RAM sous Raspberry Pi OS (Bookworm)
+- 1 écran tactile de 5 pouces en 800 × 480
+- ~~1 PowerBoost 1000C~~ (Doit être changé)
 - 1 batterie 6600 mAh
 - 2 codeurs incrémentaux
 - 1 potentiomètre

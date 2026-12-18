@@ -18,6 +18,7 @@ The **Cogilabs Pip-Boy 3000 Mk4** is a version of Fallout 4's Pip-Boy I'm making
 - [The application](#the-application)
   - [Profile file](#profile-file)
   - [Color customisation](#color-customisation)
+  - [Shutting down the Pip-Boy](#shutting-down-the-pip-boy)
   - [Inventory display](#inventory-display)
   - [Map](#map)
   - [Radio](#radio)
@@ -42,7 +43,7 @@ For the moment I'm waiting for the delivery of my components, so I'm working on 
   
 ![The Status page](/readme_sources/images/status.png)  
   
-The app is mostly a reproduction of Fallout 4 interface, with a pretty cool animated scanlines overlay and "glitch" animations. For the content, there's profile files. 
+The app is mostly a reproduction of Fallout 4's Pip-Boy interface, with a pretty cool animated scanlines overlay and "glitch" animations. For the content, there's profile files. 
 
 ### Profile file
   
@@ -75,11 +76,11 @@ For the moment, three profile files are hardcoded:
 - My own profile, displaying "David", being yellow and of course custom inventory and perks.  
 - My fiancee profile, displaying "Marie" and being pink and also with custom inventory and perks.  
 
-You can load them using the settings tab (the empty space on the left of the STAT tab, or press "P" on your keyboard).  
+You can load them using the settings tab (the empty space to the left of the STAT tab, or press "P" on your keyboard).  
 
 Then there's *your* profile. 
 If a profile file named `local.json` is placed in `<home folder>/pipBoy/`, it will be automatically loaded on Pip-Boy start. If it exists, a "Local" button is added to the settings tab to load it again if changed for another.  
-If it doesn't exist, the "Demo mode" is loaded, loading the Guest profile but displaying "DEMO MODE" in the username spot on the status page.  
+If the file is missing or can't be loaded, the app uses the Guest profile and displays "DEMO MODE" on the Status page.
 
 **New!** There is a work in progress ***profile creator*** available [here](https://cogilabs.eu/pipBoyProfileCreator/).  
 I recommend using it to create your profile file.  
@@ -105,11 +106,17 @@ You'll find three sliders:
 → Is how "powerfull" is your color, from 0 (black and white) to 100 (Really colorful).  
   
 - Lightness  
-→ Represents how "bright" is your color, not to be confused with *brightness*, values of lightness above 60 also affect the saturation.  
+→ Goes from black at 0 to white at 100. Very dark settings can make some details hard to see.
   
-This settings page allows for neat configs like for instance my fiancees:  
+The text, icons and artwork all take their colors from the same palette. The Vault Boy, S.P.E.C.I.A.L. animations, perks, items and map keep their own shading, so a change of color carries through to the illustrations too. It allows for neat configs like for instance my fiancée's pink profile.
     
 ![Pink Status page](/readme_sources/images/pinkStatus.png)
+
+### Shutting down the Pip-Boy
+
+On the Raspberry Pi, there's a **SHUT DOWN** button at the bottom of the settings tab. Choose it, then confirm **Shut down**. **Cancel** is selected by default. On a QWERTY keyboard, use `W`/`S` to move and `E` to select.
+
+I added a little 300 ms CRT switch-off effect. The picture collapses into a line in your profile color, then a dot, then black. Wait for the Pi to finish shutting down before unplugging it. The button uses `sudo` to request `systemctl poweroff`, so the account running the app needs permission to run `/usr/bin/systemctl poweroff` without a password prompt.
 
 ### Inventory display
 
@@ -126,6 +133,8 @@ In the inventory tab will be shown your inventory (set in your profile file).
 The stats of the items (in the table) come from the [`items.json`](/items.json) file, except for the amount of ammo, which comes from your profile file.  
   
 For the moment the equipped state is static (makes sense for a cosplay) and is set in the profile file.
+
+In APPAREL, the selected piece of armor pulses on the Vault Boy so you can see where it goes.
   
 The footers are interactive, the weight is calculated in function of your current inventory. The weapons tab footer will show the damage of your equipped weapon, the apparel tab footer show armor protection, and the aid one your HP bar.  
   
@@ -133,10 +142,11 @@ The icons on the Status page are also interactive and also show the damage and a
   
 ### Map
 
-For the Map, since it's mostly for cosplays during conventions, it shows a heavily edited version of an image (for now images/nim.png).  
+For the Map, since it's mostly for cosplays during conventions, it shows a heavily edited version of an image (for now [`images/maps/nim.png`](/images/maps/nim.png)).
+
 I plan to load the map of the convention I'm going before going to one, to have the local map.  
   
-I tested with a low-resolution version of the map of my city's last year local convention, just to see. The CSS filters work great to make a "Pip-Boyified" map with any image:  
+I tested with a low-resolution map from a local convention, just to see. The map uses the same palette as the rest of the interface to make it look "Pip-Boyified".
   
 ![Map](/readme_sources/images/map.png)  
   
@@ -156,7 +166,7 @@ For my Pip-Boy I added most songs from Fallout 4 and Fallout 76, which I will of
   
 ![Radio](/readme_sources/images/radio.png) 
   
-Since some friends want to join me when I'll be finished with this project, I'm currently working on a way to synchronize the radio between several Pip-Boys.
+Since some friends want to join me when I finish this project, I'm currently working on a way to synchronize the radio between several Pip-Boys.
 
 ### Status
 
@@ -187,9 +197,9 @@ For the Data and Map tabs, the footer gives the date and time, so the Pip-Boy co
 The physical part of the Pip-Boy is made of:  
 (everything here is subject to change)  
   
-- 1 Raspberry 3B+ with 1Gb RAM and Raspbian installed
-- 1 5 inches touchscreen
-- 1 Powerboost 1000C
+- 1 Raspberry Pi 3B+ with 1 GB of RAM running Raspberry Pi OS (Bookworm)
+- 1 5-inch 800 × 480 touchscreen
+- ~~1 PowerBoost 1000C~~ (Has to be changed)
 - 1 6600 mAh battery
 - 2 rotary encoders
 - 1 potentiometer
