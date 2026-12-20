@@ -55,13 +55,8 @@ html.powering-off,
 }
 
 .powering-off #innerBody,
-.powering-off #crt,
-.powering-off #poweroff-dialog {
+.powering-off #crt {
   animation: crt-poweroff-collapse 300ms ease-in both;
-}
-
-.powering-off #poweroff-dialog::backdrop {
-  animation: crt-poweroff-backdrop 150ms linear both;
 }
 
 .powering-off body::before,
@@ -95,10 +90,6 @@ html.powering-off,
   0% { transform: scaleY(1); opacity: 1; }
   47% { transform: scaleY(.008); opacity: .7; }
   55%, 100% { transform: scaleY(.004); opacity: 0; }
-}
-
-@keyframes crt-poweroff-backdrop {
-  to { opacity: 0; }
 }
 
 @keyframes crt-poweroff-line {
@@ -435,25 +426,57 @@ input[type="range"]::-webkit-slider-thumb {
   outline: none;
 }
 
-#poweroff-dialog {
-  width: min(390px, 85vw);
-  padding: 18px;
-  color: var(--light);
-  background-color: var(--dark);
-  border: 1px solid var(--light);
+#settings-template:has(#poweroff-dialog[open]) #settings-controls {
+  display: none;
 }
 
-#poweroff-dialog::backdrop {
-  background-color: rgba(0, 0, 0, .65);
+#poweroff-dialog {
+  position: static;
+  width: 50%;
+  background-color: var(--darkText);
+  color: inherit;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 #poweroff-dialog h2 {
-  font-size: 20px;
-  margin: 0;
+  margin: 0 0 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid currentColor;
+  font-size: 18px;
+  font-weight: normal;
 }
 
-#poweroff-dialog button + button {
-  margin-left: 8px;
+#poweroff-dialog button {
+  display: block;
+  position: relative;
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 12px 7px 24px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 17px;
+  font-weight: bold;
+  text-align: left;
+  cursor: var(--cursor);
+}
+
+#poweroff-dialog button:focus {
+  outline: none;
+  color: var(--darkText);
+  background-color: var(--light);
+}
+
+#poweroff-dialog button:focus::before {
+  content: '';
+  position: absolute;
+  inset: calc(50% - 2px) auto auto 10px;
+  width: 5px;
+  height: 5px;
+  background-color: currentColor;
 }
 
 /*---*/

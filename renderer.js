@@ -16,6 +16,7 @@ const profilesList = ["guest", "david", "marie"];
 let isLocalFile = false;
 let isMusicPlaying = false;
 let isMusicRunning = false;
+let isRadioSynchronized = false;
 let displayName = '';
 
 let hueValue = 120;
@@ -139,7 +140,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   window.electron.signalInterfaceReady();
   
-  getSongs().then(() => playMusic());
+  getSongs().then(() => {
+    playMusic();
+    void initializeRadioSync();
+  });
 
   try { if (autoGlitchConfig && autoGlitchConfig.enabled) scheduleNextAutoGlitch(); } catch (e) { /* ignore if scheduler not available yet */ }
 });
@@ -583,29 +587,40 @@ function initializePowerOff() {
   const confirm = document.getElementById('poweroff-confirm');
   const status = document.getElementById('poweroff-status');
   const audio = document.getElementById('audio');
+  const menu = document.getElementById('menu');
 
   trigger.hidden = false;
   trigger.addEventListener('click', () => {
     if (dialog.open) return;
     ++profileRequest;
     status.hidden = true;
-    dialog.showModal();
+    dialog.show();
+    menu.inert = true;
+    document.addEventListener('keydown', onPowerOffKey);
     cancel.focus();
   });
-  cancel.addEventListener('click', () => dialog.close());
-  dialog.addEventListener('close', () => trigger.focus());
-  dialog.addEventListener('cancel', event => {
-    if (confirm.disabled) event.preventDefault();
-  });
-  dialog.addEventListener('keydown', event => {
-    event.stopPropagation();
-    if (confirm.disabled) return;
+  cancel.addEventListener('click', closePowerOff);
+
+  function closePowerOff() {
+    dialog.close();
+    document.removeEventListener('keydown', onPowerOffKey);
+    menu.inert = false;
+    trigger.focus();
+  }
+
+  function onPowerOffKey(event) {
+    if (!dialog.open || confirm.disabled) return;
+    if (event.code === 'Escape') closePowerOff();
+    if (event.code === 'Tab') {
+      event.preventDefault();
+      (document.activeElement === cancel ? confirm : cancel).focus();
+    }
     if (event.code === 'KeyW') cancel.focus();
     if (event.code === 'KeyS') confirm.focus();
     if (event.code === 'KeyE' && !event.repeat && [cancel, confirm].includes(document.activeElement)) {
       document.activeElement.click();
     }
-  });
+  }
   confirm.addEventListener('click', async () => {
     if (!dialog.open || confirm.disabled) return;
     cancel.disabled = true;
@@ -703,11 +718,30 @@ async function getSongs() {
   }
 }
 
+async function initializeRadioSync() {
+  try {
+    const tracks = await window.electron.getRadioTracks();
+    if (!tracks?.length) return;
+    const { startSyncedRadio } = await import('./radio/player.mjs');
+    const audio = document.getElementById('audio');
+    startSyncedRadio(audio, tracks, window.electron.getRadioStation, () => {
+      isRadioSynchronized = true;
+      audio.removeEventListener('ended', playNextSong);
+    });
+  } catch (error) {
+    console.warn('Unable to initialize synchronized radio:', error);
+  }
+}
+
 function shuffleSongs() {
   for (let i = songList.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [songList[i], songList[j]] = [songList[j], songList[i]];
   }
+}
+
+function reportRadioPlaybackError(error) {
+  if (error.name !== 'AbortError') console.warn('Unable to play the radio:', error);
 }
 
 function playNextSong() {
@@ -717,18 +751,20 @@ function playNextSong() {
   if (!isMusicRunning) {
     audio.currentTime = 30;
   }
-  audio.play();
+  audio.play().catch(reportRadioPlaybackError);
 }
 
 function playMusic() {
   const audio = document.getElementById('audio');
+  audio.volume = isMusicPlaying ? 1 : 0;
+  if (isRadioSynchronized || !songList.length) return;
   if (!isMusicRunning) {
     audio.addEventListener('ended', playNextSong);
     playNextSong();
     isMusicRunning = true;
+  } else {
+    audio.play().catch(reportRadioPlaybackError);
   }
-  audio.volume = isMusicPlaying ? 1 : 0;
-  audio.play();
 }
 
 let glitchCleanup;

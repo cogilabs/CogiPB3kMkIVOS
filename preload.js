@@ -4,6 +4,8 @@ const os = require('os');
 
 contextBridge.exposeInMainWorld('electron', {
   getSongs: () => ipcRenderer.invoke('get-songs'),
+  getRadioTracks: () => ipcRenderer.invoke('get-radio-tracks'),
+  getRadioStation: () => ipcRenderer.invoke('get-radio-station'),
   canPowerOff: () => ipcRenderer.invoke('can-power-off'),
   powerOff: () => ipcRenderer.invoke('power-off'),
   getUserHome: () => os.homedir(),

@@ -1,60 +1,61 @@
 <template>
     <div class="container-template" id="settings-template" data-tab="settings">
-        <p style="margin-top: -10px">Settings:</p>
-        <div class="slider-container">
-            <label for="hue-slider">Hue</label>
-            <input type="range" id="hue-slider" min="0" max="360" step="1">
-            <span class="slider-val" id="hue-val"></span>
-        </div>
-        <div class="slider-container">
-            <label for="sat-slider">Saturation</label>
-            <input type="range" id="sat-slider" min="0" max="100" step="1">
-            <span class="slider-val" id="sat-val"></span>
-        </div>
-        <div class="slider-container">
-            <label for="light-slider">Lightness</label>
-            <input type="range" id="light-slider" min="0" max="100" step="1">
-            <span class="slider-val" id="light-val"></span>
-        </div>
+        <div id="settings-controls">
+            <p style="margin-top: -10px">Settings:</p>
+            <div class="slider-container">
+                <label for="hue-slider">Hue</label>
+                <input type="range" id="hue-slider" min="0" max="360" step="1">
+                <span class="slider-val" id="hue-val"></span>
+            </div>
+            <div class="slider-container">
+                <label for="sat-slider">Saturation</label>
+                <input type="range" id="sat-slider" min="0" max="100" step="1">
+                <span class="slider-val" id="sat-val"></span>
+            </div>
+            <div class="slider-container">
+                <label for="light-slider">Lightness</label>
+                <input type="range" id="light-slider" min="0" max="100" step="1">
+                <span class="slider-val" id="light-val"></span>
+            </div>
 
-        <div id="profile-buttons">
-            <span>Choose an existing profile:&nbsp;</span>
-            <!-- Profile buttons will be populated here dynamically -->
+            <div id="profile-buttons">
+                <span>Choose an existing profile:&nbsp;</span>
+                <!-- Profile buttons will be populated here dynamically -->
+            </div>
+            <p id="profile-error" role="status" hidden></p>
+            <!--<div style="display: flex;">
+                <img id="attr-img" height="200" style="margin: 0 -50px 0 -20px" src="images/attributes/luck.gif">
+                <img id="vault-boy" src="images/vaultBoy.gif" alt="Vault-Boy" height="200">
+                <img id="perk-img" src="images/perks/Animal_Friend.gif" height="200">
+                <img src="images/inventory/armor/head.png" id="apparel-head" style="display: block; margin: 0 -50px" class="apparel-img">
+                <img id="inv-img" src="images/inventory/weapons/10mm_pistol.png" width="100">
+            </div>-->
+            <p style="display: inline-block; background-color: var(--light); width: 50px; height: 50px">
+                <svg class="black-icon" height="40" width="40" style="margin: 5px" role="img" aria-label="No Text"><use href="#icon-noText"></use></svg>
+            </p>
+            <table style="display: inline-block">
+                <tr>
+                    <td style="background-color: var(--mediumLight); width: 43px; height: 43px">
+                    </td>
+                    <td style="background-color: var(--medium); width: 43px; height: 43px">
+                    </td>
+                    <td style="background-color: var(--mediumDark); width: 43px; height: 43px">
+                    </td>
+                    <td style="background-color: var(--dark); width: 43px; height: 43px">
+                    </td>
+                </tr>
+            </table>
+            <div id="poweroff-controls">
+                <button type="button" class="settings-button" id="poweroff-button" hidden>SHUT DOWN</button>
+            </div>
         </div>
-        <p id="profile-error" role="status" hidden></p>
-        <!--<div style="display: flex;">
-            <img id="attr-img" height="200" style="margin: 0 -50px 0 -20px" src="images/attributes/luck.gif">
-            <img id="vault-boy" src="images/vaultBoy.gif" alt="Vault-Boy" height="200">
-            <img id="perk-img" src="images/perks/Animal_Friend.gif" height="200">
-            <img src="images/inventory/armor/head.png" id="apparel-head" style="display: block; margin: 0 -50px" class="apparel-img">
-            <img id="inv-img" src="images/inventory/weapons/10mm_pistol.png" width="100">
-        </div>-->
-        <p style="display: inline-block; background-color: var(--light); width: 50px; height: 50px">
-            <svg class="black-icon" height="40" width="40" style="margin: 5px" role="img" aria-label="No Text"><use href="#icon-noText"></use></svg>
-        </p>
-        <table style="display: inline-block">
-            <tr>
-                <td style="background-color: var(--mediumLight); width: 43px; height: 43px">
-                </td>
-                <td style="background-color: var(--medium); width: 43px; height: 43px">
-                </td>
-                <td style="background-color: var(--mediumDark); width: 43px; height: 43px">
-                </td>
-                <td style="background-color: var(--dark); width: 43px; height: 43px">
-                </td>
-            </tr>
-        </table>
-        <div id="poweroff-controls">
-            <button type="button" class="settings-button" id="poweroff-button" hidden>SHUT DOWN</button>
-            <dialog id="poweroff-dialog" aria-labelledby="poweroff-title" aria-describedby="poweroff-description">
-                <h2 id="poweroff-title">Shut down the Pip-Boy?</h2>
-                <p id="poweroff-description">The Raspberry Pi will shut down. Wait for it to finish before unplugging.</p>
-                <button type="button" class="settings-button" id="poweroff-cancel" autofocus>Cancel</button>
-                <button type="button" class="settings-button" id="poweroff-confirm">Shut down</button>
-                <p id="poweroff-status" role="status" tabindex="-1" hidden></p>
-            </dialog>
-        </div>
-        
+        <dialog id="poweroff-dialog" aria-labelledby="poweroff-title">
+            <h2 id="poweroff-title">Power off the Pip-Boy?</h2>
+            <button type="button" id="poweroff-cancel" autofocus>Cancel</button>
+            <button type="button" id="poweroff-confirm">Power off</button>
+            <p id="poweroff-status" role="status" tabindex="-1" hidden></p>
+        </dialog>
+
     </div>
     <div id="footer">
 

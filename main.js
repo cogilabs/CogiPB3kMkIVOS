@@ -7,6 +7,8 @@ const { pathToFileURL } = require('node:url');
 
 const indexPath = path.join(__dirname, 'index.html');
 const indexUrl = pathToFileURL(indexPath).href;
+const musicDir = path.join(__dirname, 'musics');
+const radioStationUrl = process.env.PIPBOY_RADIO_URL;
 const powerOffAvailable = isRaspberryPi();
 let mainWin;
 let powerOffRequested = false;
@@ -66,7 +68,6 @@ ipcMain.handle('read-file', async (_event, filePath) => {
 });
 
 ipcMain.handle('get-songs', async () => {
-  const musicDir = path.join(__dirname, 'musics');
   return new Promise((resolve, reject) => {
     fs.readdir(musicDir, (err, files) => {
       if (err) reject(err);
@@ -78,6 +79,28 @@ ipcMain.handle('get-songs', async () => {
       }
     });
   });
+});
+
+ipcMain.handle('get-radio-tracks', async event => {
+  if (!radioStationUrl || !isPipBoyWindow(event)) return null;
+  const { readTracks } = await import('./radio/library.mjs');
+  const tracks = [];
+  for await (const { file, id } of readTracks(musicDir)) {
+    tracks.push({ id, url: pathToFileURL(file).href });
+  }
+  return tracks;
+});
+
+ipcMain.handle('get-radio-station', async event => {
+  if (!radioStationUrl || !isPipBoyWindow(event)) return null;
+  const url = new URL(radioStationUrl);
+  if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Invalid radio URL');
+  try {
+    const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(2500) });
+    return response.ok ? await response.json() : null;
+  } catch {
+    return null;
+  }
 });
 
 ipcMain.handle('can-power-off', event => powerOffAvailable && isPipBoyWindow(event));

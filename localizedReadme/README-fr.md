@@ -156,9 +156,9 @@ Je pense peut-être ajouter une version "monde" où je télécharge une carte de
 
 Le Pip-Boy est équipé d'une "radio" fonctionnelle. Ce n'est en aucun cas une radio AM/FM, je veux qu'elle soit la plus immersive possible. Elle utilise des fichiers .mp3 que vous placez dans le dossier des musiques.  
   
-Au démarrage du Pip-Boy, il crée une liste de lecture aléatoire de toutes les musiques, puis prend la première et la joue *silencieusement* en commençant à 30 secondes dans la chanson.  
+En mode autonome, le Pip-Boy mélange les musiques au démarrage et commence à en jouer une *silencieusement*, à 30 secondes dans le morceau.
   
-Dans l'onglet Radio, j'ai mis les radios des jeux comme "inaccessibles" et ma propre radio comme la seule fonctionnelle. Lorsque vous l'activez, le volume sonore augmente, "allumant" essentiellement la radio. Si vous la désactivez, le son s'éteint à nouveau, mais *ne met jamais la musique en pause*. Cela et le fait qu'elle commence à 30 secondes dans la chanson, donnent l'impression d'une vraie radio. Bien sûr, la radio reste activée si vous quittez l'onglet.
+Dans l'onglet Radio, j'ai mis les radios des jeux comme "inaccessibles" et **Rocket's Hideout Radio** comme seule station fonctionnelle. Lorsque vous l'activez, le volume monte, ce qui donne l'impression d'allumer la radio. Si vous la désactivez, le son se coupe et la musique continue en sourdine. On rejoint ainsi l'émission en cours à chaque fois qu'on rallume la radio. Bien sûr, la radio reste activée si vous quittez l'onglet.
   
 Pour le graphique, il était généré aléatoirement au chargement de l'onglet, mais je n'aimais pas le rendu, alors j'ai opté pour une bête onde sinusoïdale a amplitude variante.  
   
@@ -166,7 +166,7 @@ Pour mon Pip-Boy, j'ai ajouté la plupart des musiques de Fallout 4 et Fallout 7
   
 ![Radio](/readme_sources/images/radio.png) 
   
-Comme des amis souhaitent me rejoindre quand j'aurai terminé le projet, je travaille actuellement sur une méthode pour synchroniser la radio entre plusieurs Pip-Boys afin que des amis puissent l'utiliser simultanément.
+Pour synchroniser la radio entre plusieurs Pip-Boys, voir le [guide de la radio synchronisée (en anglais)](../musics/README.md#synchronized-radio).
 
 ### Statut
 

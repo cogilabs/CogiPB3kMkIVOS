@@ -156,9 +156,9 @@ I might add a "world" version where a upload a city map with a fake position arr
 
 The Pip-Boy is equipped with a "working" radio. It's not in any way an AM/FM radio, I want it to be the most roleplay possible. It uses .mp3 files you put in the musics folder.  
   
-When the Pip-Boy starts, it creates a randomised playlist of all the songs, then takes the first one and plays it *silently* starting at 30 seconds in the song.  
+On its own, the Pip-Boy shuffles the songs when it starts and begins playing one *silently*, 30 seconds into the song.
   
-In the Radio tab, I put the games radios as "unreachable" and my own radio as the only working one. When you activate it, the sound level goes up, essentially "turning on" the radio. If you deactivate it, it turns the sound off again, but *never pauses the music*. That and the fact it starts at 30 seconds in the song, make it feel like a radio. OF course the radio stays activated if you leave the tab.
+In the Radio tab, I put the games' radios as "unreachable" and **Rocket's Hideout Radio** as the only working one. When you activate it, the sound level goes up, essentially "turning on" the radio. Deactivating it mutes the sound while the music keeps playing. That way, whenever you tune in, you catch the station in the middle of its broadcast. Of course, the radio stays activated if you leave the tab.
   
 For the graph, it used to be randomly generated on tab loading, but I didn't like the result, so I ended up just generating sinewaves with varying heights.  
   
@@ -166,7 +166,7 @@ For my Pip-Boy I added most songs from Fallout 4 and Fallout 76, which I will of
   
 ![Radio](/readme_sources/images/radio.png) 
   
-Since some friends want to join me when I finish this project, I'm currently working on a way to synchronize the radio between several Pip-Boys.
+To set up synchronized radio across several Pip-Boys, see the [synchronized radio guide](musics/README.md#synchronized-radio).
 
 ### Status
 
